@@ -447,3 +447,12 @@ def test_new_conflicting_anchor_invalidates_bound_device_until_removed():
       return [blocked, el._commandEid('lock', 'doors')];
     """)
     assert got == [None, "lock.car_doors"], got
+
+
+def test_inherited_domain_properties_are_not_legacy_anchors():
+    got = _run("""
+      hass.entities['constructor.car_name'] = {platform:'geely_connect', device_id:'other'};
+      el.hass = hass;
+      return el._commandEid('lock', 'doors');
+    """)
+    assert got == "lock.car_doors", got

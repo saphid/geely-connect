@@ -1598,7 +1598,7 @@
           if (!object || !object.startsWith(head)) continue;
           const suffix = object.slice(head.length);
           if (KNOWN_SUFFIXES.has(suffix) ||
-              Object.prototype.hasOwnProperty.call(LEGACY_SUFFIXES[domain] || {}, suffix)) {
+              Object.keys(LEGACY_SUFFIXES[domain] || {}).includes(suffix)) {
             devices.add(entry.device_id);
           }
         }
