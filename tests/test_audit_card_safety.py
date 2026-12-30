@@ -434,3 +434,16 @@ def test_temperature_debounce_still_combines_taps_and_respects_driving_override(
       return hass.serviceCalls.map(c => c[2]);
     """)
     assert got == [{"entity_id": "climate.car_climate", "temperature": 23.5}], got
+
+
+def test_new_conflicting_anchor_invalidates_bound_device_until_removed():
+    got = _run("""
+      const id = 'sensor.car_odometer';
+      hass.entities[id] = {platform:'geely_connect', device_id:'other'};
+      el.hass = hass;
+      const blocked = el._commandEid('lock', 'doors');
+      delete hass.entities[id];
+      el.hass = hass;
+      return [blocked, el._commandEid('lock', 'doors')];
+    """)
+    assert got == [None, "lock.car_doors"], got
