@@ -58,6 +58,8 @@
     "charging", "climate", "battery", "trunk", "doors", "speed", "hood",
   ].sort((a, b) => b.length - a.length);
 
+  const KNOWN_SUFFIXES = new Set(SUFFIXES);
+
   // Registry migrations preserve these historical entity IDs and their
   // history. Resolve their finite old spellings on the selected device.
   const LEGACY_SUFFIXES = {
@@ -1585,15 +1587,19 @@
         this._map = {};
         const head = `${this._prefix}_`;
         const devices = new Set();
+        // Recheck all anchors even after binding. Registry ownership can
+        // change in place, but only Geely rows can supply renamed entities.
+        const candidates = [];
         for (const id in ents) {
-          if (ents[id].platform !== "geely_connect" || !ents[id].device_id) continue;
-          const object = id.split(".")[1] || "";
-          // An exact known suffix avoids prefix "car" matching "car_two".
-          const domain = id.split(".")[0];
-          const suffix = [...SUFFIXES, ...Object.keys(LEGACY_SUFFIXES[domain] || {})]
-            .find((s) => object === head + s);
-          if (suffix && object === head + suffix) {
-            devices.add(ents[id].device_id);
+          const entry = ents[id];
+          if (entry.platform !== "geely_connect" || !entry.device_id) continue;
+          if (!this._boundDevice || entry.device_id === this._boundDevice) candidates.push(id);
+          const [domain, object] = id.split(".");
+          if (!object || !object.startsWith(head)) continue;
+          const suffix = object.slice(head.length);
+          if (KNOWN_SUFFIXES.has(suffix) ||
+              Object.keys(LEGACY_SUFFIXES[domain] || {}).includes(suffix)) {
+            devices.add(entry.device_id);
           }
         }
         const device = devices.size === 1 ? devices.values().next().value : null;
@@ -1602,8 +1608,7 @@
         if (!this._boundDevice && device) this._boundDevice = device;
         this._device = device === this._boundDevice ? device : null;
         if (!this._device) return null;
-        for (const id in ents) {
-          if (ents[id].platform !== "geely_connect") continue;
+        for (const id of candidates) {
           if (ents[id].device_id !== this._device) continue;
           const [dom, object] = id.split(".");
           for (const s of SUFFIXES) {
@@ -1615,9 +1620,8 @@
           }
         }
         // Current names take precedence when an owner has both identities.
-        for (const id in ents) {
-          const entry = ents[id];
-          if (entry.platform !== "geely_connect" || entry.device_id !== this._device) continue;
+        for (const id of candidates) {
+          if (ents[id].device_id !== this._device) continue;
           const [domain, object] = id.split(".");
           for (const [old, current] of Object.entries(LEGACY_SUFFIXES[domain] || {})) {
             const key = `${domain}.${current}`;
